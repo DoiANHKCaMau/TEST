@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vị trí công tác hằng ngày</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, for every CBCS of Đội ANHK: plain, friendly, exact
+   IDEA the duty board (bảng phân công) the Đội already prints, in the app's olive and amber
+   PICTURE one operating day 06:00 → 06:00 drawn as lanes; below, a live "my next 5 days" track
+   COLOUR olive ground for the head band, white cards, the app's own shift colours (Ca1 amber, Ca2 blue, Ca3 indigo, PVB green, Đội olive)
+   TYPE Be Vietnam Pro throughout (same as the app)
+   LAYOUT head band with title + day ribbon full width; then sections stacked, two columns ≥ 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#EFEEE6,#14190F);--card:light-dark(#fff,#1E2617);--ink:light-dark(#1A1F14,#ECEEE4);--mut:light-dark(#5E6455,#AEB4A2);--line:light-dark(#E2DED1,#333D29);
+--ol:light-dark(#28331E,#0E130A);--ol2:#3A472C;--am:#F2A516;--am2:light-dark(#B87304,#F8BD47);
+--c1:#E08E0B;--c1b:light-dark(#FFF3DC,#3A2C0C);--c2:#2D68B0;--c2b:light-dark(#E5EEFA,#14263D);--c3:#5A4FB0;--c3b:light-dark(#E9E7F5,#25213F);
+--pv:#1F7A4A;--pvb:light-dark(#DFF1E6,#123222);--td:#66784D;--tdb:light-dark(#ECEFE1,#283019);--of:#8B8E83;--ofb:light-dark(#F0EFEA,#2A2C26);--ht:#0E8C8C;--htb:light-dark(#DDF3F2,#0F2E2E);--hc:#6C7162;--hcb:light-dark(#F4F3EE,#262922);--rd:#C3362B;--rdb:light-dark(#FCE6E3,#3A1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.head{background:var(--ol);color:#F4F5EF;padding-bottom:28px}
+.head h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;text-wrap:balance}
+.head p{margin:0;max-width:64ch;color:#D7DCC6}
+.unit{color:var(--am);font-weight:700;font-size:15px;margin:0 0 6px}
+h2{font-size:clamp(24px,3.2vw,32px);line-height:1.15;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 20px;max-width:70ch}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .in{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto;scrollbar-width:none}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+nav.toc a:focus-visible,button:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+/* day ribbon */
+.day{margin-top:26px;background:#1E2716;border-radius:18px;padding:16px 14px 12px;border:1px solid #3A472C}
+.axis,.lane{display:grid;grid-template-columns:clamp(84px,18vw,150px) minmax(0,1fr);align-items:center;gap:10px}
+.lane{margin:6px 0}
+.lane .nm{font-size:14px;font-weight:600;color:#E9ECDE;line-height:1.25}
+.lane .nm small{display:block;font-weight:400;color:#AEB59E;font-size:13px}
+.trk{position:relative;height:34px;background:repeating-linear-gradient(90deg,#28331E 0 calc(100%/24 - 1px),#222B19 calc(100%/24 - 1px) calc(100%/24));border-radius:8px}
+.bar{position:absolute;top:3px;bottom:3px;border-radius:6px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden}
+.pin{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--am);border-radius:2px}
+.ticks{position:relative;height:20px}
+.ticks span{position:absolute;transform:translateX(-50%);font-size:13px;color:#AEB59E;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font-size:13px;color:#D7DCC6}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;background:var(--am)}
+.lane .nm .tm{display:none;white-space:nowrap;color:#F8BD47;font-weight:600}
+@media(max-width:600px){.bar{font-size:0;padding:0}.lane .nm .tm{display:block}.ticks span.o{display:none}.trk{height:28px}}
+.note{font-size:13px;color:#AEB59E;margin-top:8px}
+/* cards */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.t1{background:var(--c1b);color:var(--c1)}.t2{background:var(--c2b);color:var(--c2)}.t3{background:var(--c3b);color:var(--c3)}.tp{background:var(--pvb);color:var(--pv)}.tt{background:var(--tdb);color:var(--td)}.th{background:var(--htb);color:var(--ht)}.tc{background:var(--hcb);color:var(--hc)}.to{background:var(--ofb);color:var(--of)}.tr{background:var(--rdb);color:var(--rd)}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.card .hr{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul.pl{list-style:none;margin:8px 0 0;padding:0}
+ul.pl li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+ul.pl b{white-space:nowrap;font-size:13px;padding-top:1px}
+ul.pl em{grid-column:2;font-style:normal;color:var(--mut);font-size:13px}
+.mut{color:var(--mut);font-size:14px}
+/* predictor */
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.pick button{font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--ol2);color:#fff;border-color:var(--ol2)}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.dd{border-radius:14px;padding:12px 10px;min-height:120px;display:flex;flex-direction:column;gap:6px;border:1px solid transparent;position:relative}
+.dd .n{font-size:13px;font-weight:600;opacity:.8}
+.dd .s{font-size:clamp(16px,2.4vw,20px);font-weight:800;line-height:1.15}
+.dd .w{font-size:13px;line-height:1.35}
+.dd.k1{background:var(--c1b);color:var(--c1)}.dd.k2{background:var(--c2b);color:var(--c2)}.dd.k3{background:var(--c3b);color:var(--c3)}.dd.kp{background:var(--pvb);color:var(--pv)}.dd.kt{background:var(--tdb);color:var(--td)}.dd.ko{background:var(--ofb);color:var(--ink)}.dd.kf{background:var(--card);border:1px dashed var(--line);color:var(--mut)}
+.dd .w,.dd .n{color:var(--ink)}
+.why{margin-top:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--am);border-radius:12px;padding:12px 16px}
+@media(max-width:640px){.track{grid-template-columns:minmax(0,1fr)}.dd{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 12px}.dd .n{width:4.5em}.dd .w{flex-basis:100%}}
+/* flows */
+.flow{display:grid;gap:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));counter-reset:f}
+.st{position:relative;padding:14px 16px 14px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin:6px}
+.st h3{display:flex;gap:8px;align-items:center;font-size:16px}
+.st p{margin:4px 0 0;font-size:14px;color:var(--mut);line-height:1.45}
+.st .who{font-size:13px;font-weight:600;color:var(--am2);margin-top:6px}
+.st:not(:last-child)::after{content:"";position:absolute;right:-11px;top:50%;width:10px;height:10px;border-top:2px solid var(--mut);border-right:2px solid var(--mut);transform:translateY(-50%) rotate(45deg);z-index:2;background:transparent}
+@media(max-width:700px){.st:not(:last-child)::after{right:auto;left:26px;top:auto;bottom:-12px;transform:rotate(135deg)}}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.split{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.rules{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:0;padding:0;list-style:none}
+.rules li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
+.rules b{display:block;margin-bottom:2px}
+.phone{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.tab{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tab h3{font-size:16px}
+.tab p{margin:0;font-size:14px;color:var(--mut);line-height:1.45}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+.alt .card,.alt .st,.alt .tab,.alt .rules li{background:var(--bg)}
+footer{font-size:13px;color:var(--mut);padding:20px max(5vw,16px) 40px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}}
+@media (prefers-reduced-motion:no-preference){.dd{animation:pop .35s ease both}.dd:nth-child(2){animation-delay:.06s}.dd:nth-child(3){animation-delay:.12s}.dd:nth-child(4){animation-delay:.18s}.dd:nth-child(5){animation-delay:.24s}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header class="band head">
+ <div class="wrap">
+  <p class="unit">Đội An ninh hàng không Cà Mau · Ứng dụng Lịch công tác</p>
+  <h1>Một ngày công tác: ai ở đâu, khi nào, và ngày mai mình làm gì</h1>
+  <p>Ngày công tác của Đội tính từ 06:00 sáng đến 06:00 sáng hôm sau. Mỗi cán bộ, chiến sĩ trong ngày ở đúng một trạng thái: một ca tại Cảng, trực tại Đội, phục vụ bay, hỗ trợ, làm hành chính hoặc nghỉ. Hôm nay ở trạng thái nào thì ứng dụng đã định sẵn mấy ngày tiếp theo.</p>
+  <div class="day" role="img" aria-label="Biểu đồ một ngày công tác từ 06:00 đến 06:00 hôm sau">
+   <div class="axis"><span></span><div class="ticks" id="ticks"></div></div>
+   <div id="lanes"></div>
+   <div class="key"><span><i></i>Vạch vàng là giờ phải có mặt</span></div>
+   <p class="note">Khung phục vụ bay là ví dụ: chuyến đến 09:10, đi 09:50. Giờ thật theo lịch bay từng ngày, ứng dụng tự tính và nhắc trước 3 giờ.</p>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Mục lục"><div class="in">
+ <a href="#vi-tri">Các vị trí</a><a href="#du-doan">Dự đoán ngày tới</a><a href="#nguyen-tac">Nguyên tắc xếp</a><a href="#lich-tuan">Lịch tuần</a><a href="#nhiem-vu">Một nhiệm vụ</a><a href="#nghi">Xin nghỉ</a><a href="#ung-dung">Dùng ứng dụng</a>
+</div></nav>
+
+<section class="band" id="vi-tri"><div class="wrap">
+ <h2>Bảy loại nhiệm vụ trong một ngày</h2>
+ <p class="lead">Mỗi ô trong lịch là một vị trí cụ thể. Mã vị trí (CaCT-2, PVB-13, TrucDoi1…) giống trên bảng in, trên điện thoại và trong thông báo nhắc.</p>
+ <div class="grid" id="kinds"></div>
+</div></section>
+
+<section class="band alt" id="du-doan"><div class="wrap">
+ <h2>Biết hôm nay, đoán được 4 ngày sau</h2>
+ <p class="lead">Đội áp dụng Phương án 2: Ca 2 và Ca 3 đều được nghỉ ngày liền kề, Ca 2 là nguồn bố trí Ca 3. Chọn nhiệm vụ hôm nay của đồng chí để xem chuỗi ngày kế tiếp mà ứng dụng sẽ xếp.</p>
+ <div class="pick" id="pick" role="group" aria-label="Nhiệm vụ hôm nay"></div>
+ <div class="track" id="track" aria-live="polite"></div>
+ <div class="why" id="why"></div>
+</div></section>
+
+<section class="band" id="nguyen-tac"><div class="wrap">
+ <h2>Ứng dụng xếp lịch theo những nguyên tắc nào</h2>
+ <p class="lead">Không ai phải nhớ hết. Ứng dụng kiểm tra tự động; tuần nào vi phạm thì chỉ huy không duyệt được.</p>
+ <ul class="rules" id="rules"></ul>
+</div></section>
+
+<section class="band alt" id="lich-tuan"><div class="wrap">
+ <h2>Lịch tuần đi qua ba trạng thái</h2>
+ <p class="lead">Tuần tính từ thứ Hai đến Chủ nhật. Lịch luôn có sẵn 2 tuần dự kiến phía trước, nên đồng chí xem được việc của mình sớm nhất 2 tuần.</p>
+ <div class="flow" id="weekflow"></div>
+ <div class="split">
+  <div class="card"><h3>Dự kiến có thể đổi, chính thức thì không tự đổi</h3><p class="mut" style="margin:0">Khi còn dự kiến, ứng dụng xếp lại mỗi khi có người được duyệt nghỉ. Khi đã chính thức, chỉ chỉ huy điều chỉnh từng vị trí, phải ghi lý do, ngày đã bắt đầu thì khóa. Người bị điều chỉnh nhận thông báo.</p></div>
+  <div class="card"><h3>Nhìn nhãn để biết lịch nào</h3><p style="margin:0"><span class="tag tc">Dự kiến</span> lịch nháp, để chuẩn bị. <span class="tag tp">Chính thức</span> đã được duyệt, thực hiện theo. Chỉ lịch chính thức mới được tính vào thống kê.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="nhiem-vu"><div class="wrap">
+ <h2>Một nhiệm vụ đi từ phân công đến xác nhận</h2>
+ <p class="lead">Nhiệm vụ chỉ được tính công khi chỉ huy xác nhận hoàn thành. Báo hoàn thành ngay sau ca giúp thống kê của đồng chí đầy đủ.</p>
+ <div class="flow" id="taskflow"></div>
+ <div class="split">
+  <div class="card"><h3>Giờ phải có mặt</h3>
+   <div class="scroll"><table><thead><tr><th>Nhiệm vụ</th><th>Có mặt trước</th><th>Mốc tính</th></tr></thead><tbody id="pre"></tbody></table></div>
+  </div>
+  <div class="card"><h3>Ba kết quả của một nhiệm vụ</h3>
+   <ul class="pl">
+    <li><b><span class="tag tp">Hoàn thành</span></b><span>Chỉ huy xác nhận. Được tính vào ngày công, số lượt vị trí.</span></li>
+    <li><b><span class="tag t1">Đã báo</span></b><span>Đồng chí đã báo, đang chờ chỉ huy xác nhận.</span></li>
+    <li><b><span class="tag tr">Không thực hiện</span></b><span>Chỉ huy ghi nhận không thực hiện, kèm ghi chú.</span></li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="nghi"><div class="wrap">
+ <h2>Xin nghỉ: đăng ký sớm thì lịch tự sắp lại</h2>
+ <p class="lead">Đăng ký trước ít nhất 7 ngày là đăng ký thường. Ít hơn 7 ngày là nghỉ đột xuất, chỉ huy phải chọn người thay cho các nhiệm vụ đã có.</p>
+ <div class="flow" id="leaveflow"></div>
+ <div class="split">
+  <div class="card"><h3>Đi học, trưng tập đội khác</h3><p class="mut" style="margin:0">Nhập được nhiều đợt. Ngày đầu tiên trở lại, ứng dụng chỉ xếp Ca 2 hoặc làm hành chính, để có thời gian nắm lại tình hình.</p></div>
+  <div class="card"><h3>Loại nghỉ</h3><p style="margin:0" id="ltypes"></p></div>
+ </div>
+</div></section>
+
+<section class="band" id="ung-dung"><div class="wrap">
+ <h2>Trên điện thoại, mỗi việc nằm ở đâu</h2>
+ <p class="lead">Thanh dưới cùng có 5 mục. Mở ứng dụng từ biểu tượng trên màn hình chính để nhận thông báo nhắc ca.</p>
+ <div class="phone" id="tabs"></div>
+ <div class="split">
+  <div class="card"><h3>Mẹo dự đoán lịch của mình</h3>
+   <ul class="pl" id="tips"></ul>
+  </div>
+  <div class="card"><h3>Tên viết tắt trên bảng in</h3>
+   <p class="mut" style="margin:0 0 8px">Bảng in dùng tên viết tắt để vừa khổ giấy. Tên của đồng chí luôn được tô hồng trên điện thoại.</p>
+   <ul class="pl">
+    <li><b>H.T.Anh</b><span>Họ và tên đệm viết tắt, tên viết đủ.</span></li>
+    <li><b>H.T.Anh (95)</b><span>Trùng tên viết tắt thì thêm năm sinh.</span></li>
+    <li><b>H.T.Anh.SC</b><span>Vẫn trùng thì thêm tổ.</span></li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<footer><div class="wrap">Tài liệu theo ứng dụng Lịch công tác bản 1.6.1, cấu hình mặc định (Phương án 2). Giờ ca, số phút có mặt và số ngày đăng ký nghỉ do quản trị viên đặt trong mục Cấu hình, có thể khác ở đơn vị.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const m=t=>{const[h,mm]=t.split(':').map(Number);let v=h*60+mm-360;if(v<0)v+=1440;return v};
+const pct=v=>(v/1440*100).toFixed(3)+'%';
+/* lanes: name, sub, colour, [from,to], pin */
+/* ticks: edges get aligned */
+const L=[
+ ['Ca 1','Tại Cảng','var(--c1)','06:00','14:00','05:30'],
+ ['Ca 2','Tại Cảng','var(--c2)','14:00','22:00','13:30'],
+ ['Ca 3','Tại Cảng, qua đêm','var(--c3)','22:00','06:00','21:30'],
+ ['Phục vụ bay','Theo chuyến bay','var(--pv)','07:10','10:20','07:10'],
+ ['Hỗ trợ PVB','Học việc, soi chiếu','var(--ht)','07:10','10:20','06:25'],
+ ['Trực Đội 1, 2','Tại trụ sở','var(--td)','07:00','19:00','06:45'],
+ ['Trực Đội 3','Ứng trực + trực đêm','#4B5A39','07:00','06:00','06:45'],
+ ['Hành chính','Tại trụ sở','var(--hc)','07:00','17:00','']
+];
+$('ticks').innerHTML=['06','09','12','15','18','21','24','03','06'].map((t,i)=>`<span class="${i%2?'o':''}" style="left:${i*12.5}%">${t}:00</span>`).join('').replace('24:00','00:00');
+$('lanes').innerHTML=L.map(([n,s,c,f,t,p])=>{let a=m(f),b=m(t);if(b<=a)b=1440;const lbl=f+'–'+t;let bars;
+ if(n==='Hành chính')bars=`<div class="bar" style="left:${pct(m('07:00'))};width:${pct(270)};background:${c}">07:00–11:30</div><div class="bar" style="left:${pct(m('13:30'))};width:${pct(210)};background:${c}">13:30–17:00</div>`;
+ else bars=`<div class="bar" style="left:${pct(a)};width:${pct(b-a)};background:${c}" title="${lbl}">${lbl}</div>`;
+ const pin=p?`<div class="pin" style="left:${pct(m(p)>1300?0:m(p))}" title="Có mặt ${p}"></div>`:'';
+ return `<div class="lane"><div class="nm">${n}<small>${s}</small><small class="tm">${n==='Hành chính'?'07:00–17:00':lbl}</small></div><div class="trk">${bars}${pin}</div></div>`}).join('');
+
+const K=[
+ ['t1','Ca công tác (Ca 1, 2, 3)','6 người/ca','Ba ca nối nhau giữ Cảng 24 giờ. Mỗi ca 6 vị trí; khi có chuyến bay, người trong ca chuyển sang vị trí phục vụ bay tương ứng.',
+  [['CaCT-1','Trực ban ANHK, kiêm hỗ trợ camera','Khi PVB: PVB-1. Chỉ người trong danh sách Trực ban'],['CaCT-2','KSAN giám sát camera','Khi PVB: PVB-2'],['CaCT-3','KSAN khu vực công cộng ngoài nhà ga','Khi PVB: PVB-3, vào bên trong nhà ga'],['CaCT-4.1, 4.2','Tuần tra kiểm soát khu bay','Khi PVB: bốt gác 11 và 12'],['CaCT-5','KSAN Cổng số 1','Khi PVB: PVB-6.1']]],
+ ['tp','Phục vụ bay (PVB)','16 người bổ sung','Có mặt 120 phút trước giờ chuyến sớm nhất. 6 vị trí còn lại do Ca công tác đảm nhiệm. Ngày dài quá 8 giờ thì chia 2 đội, đổi lúc 14:00.',
+  [['PVB-4','Khu công cộng, sân đỗ ô tô','Nam'],['PVB-5.3 → 5.5','Bốt gác 04, 06 (nữ), 09',''],['PVB-6.2, 7, 8','Cổng số 01, sân đỗ tàu bay (nam), khu cách ly',''],['PVB-9 → 12','Điểm kiểm tra an ninh: giấy tờ, hướng dẫn, cổng từ nam/nữ, sinh trắc học','Người trong danh sách Soi chiếu; ưu tiên ngoại ngữ'],['PVB-13 → 16','Máy soi xách tay, kiểm tra trực quan, máy soi ký gửi, hàng hóa','Soi chiếu']]],
+ ['th','Hỗ trợ Ca PVB','4 người/ngày','Ngày thường có chuyến bay: 4 cán bộ làm hành chính (học việc, soi chiếu) đến hỗ trợ các vị trí soi chiếu PVB-9 đến PVB-16, có mặt trước 45 phút.',[]],
+ ['tt','Trực tại Đội','3 người/ngày','07:00–19:00 tại trụ sở. Trực Đội 3 ở lại trực đêm đến 06:00 sáng hôm sau, chỉ nam.',
+  [['TrucDoi1','Trực ban kiêm nhiệm tại Đội',''],['TrucDoi2','Ứng trực tại Đội',''],['TrucDoi3','Ứng trực, trực đêm 19:00–06:00','Hôm sau vào Ca 2']]],
+ ['tc','Hành chính tại trụ sở','Phần còn lại','07:00–11:30, 13:30–17:00. Người làm hành chính là lực lượng dự bị: khi có người nghỉ đột xuất, ứng dụng gợi ý người thay từ danh sách này, xếp theo mức phù hợp.',[]],
+ ['to','Nghỉ','3 loại','Nghỉ bù sau Ca 2, Ca 3, Trực Đội 3. Nghỉ tuần (ít nhất 1 ngày/tuần). Nghỉ phục hồi khi không đủ 11 giờ nghỉ trước giờ có mặt.',[]],
+ ['tr','Vắng mặt','Theo đơn được duyệt','Nghỉ phép, ốm, việc riêng, đi học, trưng tập đội khác, công tác. Ngày vắng mặt không bị xếp nhiệm vụ.',[]]
+];
+$('kinds').innerHTML=K.map(([c,t,n,d,ps])=>`<article class="card"><div class="top"><span class="tag ${c}">${t}</span><span class="mut">${n}</span></div><p style="margin:0;font-size:15px">${d}</p>${ps.length?'<ul class="pl">'+ps.map(([a,b,e])=>`<li><b>${a}</b><span>${b}</span>${e?`<em>${e}</em>`:''}</li>`).join('')+'</ul>':''}</article>`).join('');
+
+/* predictor */
+const S={k1:'Ca 1',k2:'Ca 2',k3:'Ca 3',kp:'PVB',kt:'Trực Đội 3',ko:'Nghỉ bù',kf:'Tùy lịch'};
+const P=[
+ ['ca2','Ca 2 (nam)',[['k2','Ca 2','14:00–22:00, có mặt 13:30'],['ko','Nghỉ bù','Nghỉ sau Ca 2'],['k3','Ca 3','22:00–06:00, cùng vị trí'],['ko','Nghỉ bù','Nghỉ sau Ca 3'],['kf','Ca 1, PVB hoặc hành chính','Ngày đi làm lại sau đủ nghỉ']],'Ca 2 là nguồn bố trí Ca 3. Hôm sau Ca 2 nghỉ, ngày kế tiếp vào Ca 3 ở đúng vị trí cũ, rồi nghỉ tiếp. Nếu ngày Ca 3 rơi vào ngày nghỉ phép đã duyệt, chuỗi dừng sau ngày nghỉ bù.'],
+ ['ca2n','Ca 2 (nữ)',[['k2','Ca 2','14:00–22:00, có mặt 13:30'],['ko','Nghỉ bù','Nghỉ sau Ca 2'],['kf','Ca 1, PVB hoặc hành chính','Nữ không xếp Ca 3'],['kf','Tùy lịch',''],['kf','Tùy lịch','']],'Nữ không trực Ca 3 và Trực Đội 3, nên sau ngày nghỉ bù được xếp Ca 1, phục vụ bay hoặc hành chính. Ứng dụng ưu tiên xếp nữ vào Ca 1.'],
+ ['td3','Trực Đội 3',[['kt','Trực Đội 3','07:00 hôm nay đến 06:00 hôm sau'],['k2','Ca 2','Vào Ca 2 ngày hôm sau'],['ko','Nghỉ bù','Nghỉ sau Ca 2'],['k3','Ca 3','22:00–06:00'],['ko','Nghỉ bù','Nghỉ sau Ca 3']],'Trực đêm tại Đội xong thì nghỉ buổi sáng và vào Ca 2 lúc 14:00. Từ đó chuỗi Ca 2 → nghỉ → Ca 3 → nghỉ chạy như bình thường.'],
+ ['ca3','Ca 3',[['k3','Ca 3','22:00–06:00, có mặt 21:30'],['ko','Nghỉ bù','Nghỉ sau Ca 3'],['kf','Ca 1, PVB hoặc hành chính',''],['kf','Tùy lịch',''],['kf','Tùy lịch','']],'Sau Ca 3 luôn có 1 ngày nghỉ bù. Ngày sau đó không bị xếp ca nào bắt đầu trước khi đủ 11 giờ nghỉ.'],
+ ['ca1','Ca 1 hoặc PVB',[['k1','Ca 1','06:00–14:00, có mặt 05:30'],['kf','Tùy lịch','Có thể Ca 1, Ca 2, PVB, Trực Đội, hành chính'],['kf','Tùy lịch',''],['kf','Tùy lịch',''],['kf','Tùy lịch','']],'Ca 1 và PVB không kéo theo ngày nghỉ bắt buộc. Ngày tiếp theo tùy lịch chung, nhưng không quá 6 ngày làm việc liên tục, mỗi tuần nghỉ ít nhất 1 ngày.'],
+ ['back','Trở lại sau đi học',[['k2','Ca 2 hoặc hành chính','Ngày đầu trở lại'],['ko','Nghỉ bù','Nếu ngày đầu là Ca 2'],['k3','Ca 3','Nếu là nam'],['ko','Nghỉ bù',''],['kf','Tùy lịch','']],'Ngày đầu trở lại sau đi học hoặc trưng tập đội khác, ứng dụng chỉ xếp Ca 2 hoặc hành chính. Nếu là Ca 2 thì chuỗi Ca 2 → nghỉ → Ca 3 → nghỉ tiếp tục.']
+];
+const lbl=['Hôm nay','Ngày mai','Ngày kia','Ngày thứ 4','Ngày thứ 5'];
+const show=id=>{const p=P.find(x=>x[0]===id);
+ [...$('pick').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===id));
+ $('track').innerHTML=p[2].map(([k,s,w],i)=>`<div class="dd ${k}"><span class="n">${lbl[i]}</span><span class="s">${s}</span><span class="w">${w}</span></div>`).join('');
+ $('why').textContent=p[3];
+ try{localStorage.setItem('vtct_pick',id)}catch(e){}};
+$('pick').innerHTML=P.map(p=>`<button type="button" data-k="${p[0]}" aria-pressed="false">${p[1]}</button>`).join('');
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.k)});
+let first='ca2';try{first=localStorage.getItem('vtct_pick')||'ca2'}catch(e){}
+show(P.some(p=>p[0]===first)?first:'ca2');
+
+const R=[
+ ['Ca 2, Ca 3 nghỉ liền kề','Sau Ca 2 và sau Ca 3 đều có 1 ngày nghỉ bù.'],
+ ['Nghỉ ít nhất 11 giờ','Tính từ lúc hết nhiệm vụ đến giờ phải có mặt của nhiệm vụ sau. Không đủ thì ứng dụng cho nghỉ phục hồi.'],
+ ['Tối đa 6 ngày liên tục','Kể cả ngày làm hành chính. Mỗi tuần nghỉ ít nhất 1 ngày.'],
+ ['Hạn chế Ca 1 sau Ca 2','Hết Ca 2 lúc 22:00, Ca 1 có mặt 05:30 chỉ còn hơn 7 giờ nghỉ.'],
+ ['Nữ','Không xếp Ca 3, Trực Đội 3. Có vị trí dành riêng cho nữ (bốt gác 06, cổng từ nữ). Sau hậu sản tối đa 7 giờ/ngày.'],
+ ['Phục vụ bay','Một người không quá 8 giờ PVB/ngày; ngày dài thì đội 2 thay lúc 14:00.'],
+ ['Kiêm nhiệm tham mưu','Khối lượng bằng khoảng một nửa, nhưng ít nhất 1 ca trực hoặc PVB vào thứ Bảy, Chủ nhật.'],
+ ['Ban Chỉ huy Đội','Không xếp tự động; Ban Chỉ huy tự luân phiên.'],
+ ['Cân đối khối lượng','Ca 3 và Trực Đội 3 tính nặng hơn (1,3); hỗ trợ tính nhẹ (0,3). Ứng dụng chia đều theo tổng này.']
+];
+$('rules').innerHTML=R.map(([a,b])=>`<li><b>${a}</b>${b}</li>`).join('');
+
+const flow=(id,a)=>{$(id).innerHTML=a.map(([c,t,d,w])=>`<div class="st"><h3><span class="dot" style="background:${c}"></span>${t}</h3><p>${d}</p>${w?`<div class="who">${w}</div>`:''}</div>`).join('')};
+flow('weekflow',[['var(--hc)','Dự kiến','Ứng dụng tự xếp trước 2 tuần, xếp lại khi có thay đổi nghỉ.','Tự động'],['var(--am)','Chỉ huy rà, duyệt','Kiểm tra cảnh báo, ghi lý do nếu còn vị trí trống. Hạn chót 12:00 Chủ nhật.','Ban Chỉ huy'],['var(--pv)','Chính thức','Thông báo đến từng người. Bản duyệt được lưu lại, so sánh được.','Mọi người xem'],['var(--c2)','Điều chỉnh','Đổi từng vị trí chưa bắt đầu, bắt buộc ghi lý do.','Chỉ huy']]);
+flow('taskflow',[['var(--c2)','Được phân công','Xuất hiện ở Trang chủ, mục Lịch.',''],['var(--am)','Nhắc trước 3 giờ','Thông báo ghi rõ giờ phải có mặt.','Tự động'],['var(--pv)','Thực hiện','Có mặt đúng giờ tại vị trí.','Cán bộ'],['var(--c1)','Báo hoàn thành','Bấm nút trên Trang chủ sau khi xong.','Cán bộ'],['var(--td)','Xác nhận','Hoàn thành hoặc không thực hiện.','Chỉ huy']]);
+flow('leaveflow',[['var(--c2)','Gửi đơn','Mục Nghỉ, chọn loại, ngày, lý do.','Cán bộ'],['var(--am)','Chờ duyệt','Chỉ huy thấy số đơn chờ trên chuông.',''],['var(--pv)','Đã duyệt','Hoặc từ chối, kèm ý kiến.','Chỉ huy'],['var(--c3)','Thay người','Lịch dự kiến tự xếp lại; lịch chính thức thì chỉ huy chọn người thay từ gợi ý.','Chỉ huy']]);
+$('pre').innerHTML=[['Ca công tác','30 phút','Giờ vào ca'],['Phục vụ bay','120 phút','Giờ chuyến bay sớm nhất'],['Hỗ trợ PVB','45 phút','Đầu khung phục vụ bay'],['Trực tại Đội','15 phút','07:00']].map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+$('ltypes').innerHTML=['Nghỉ phép','Ốm đau','Việc riêng','Đi học','Trưng tập đội khác','Công tác','Nghỉ trong tuần (sau hậu sản)','Khác'].map(t=>`<span class="tag tr" style="margin:0 6px 6px 0">${t}</span>`).join('');
+$('tabs').innerHTML=[['Trang chủ','Nhiệm vụ hôm nay và ngày mai, giờ có mặt, nút Báo hoàn thành.'],['Lịch','Xem theo ngày, bảng tuần, theo người; xuất PDF. Chuyển tuần bằng mũi tên.'],['Quân số','Tình hình quân số: ai đang ở Cảng, tại Đội, nghỉ, đi học, công tác.'],['Nghỉ','Gửi đơn nghỉ, xem trạng thái đơn. Chỉ huy duyệt đơn, chọn người thay.'],['Thêm','Thống kê cá nhân, lịch bay, số liệu chuyến bay, đổi mật khẩu.']].map(([a,b])=>`<div class="tab"><h3>${a}</h3><p>${b}</p></div>`).join('');
+$('tips').innerHTML=[['Xem 2 tuần','Lịch dự kiến tuần sau đã có; chỉ còn đổi nếu có người nghỉ.'],['Thấy Ca 2','Nam: gần như chắc chắn ngày kia Ca 3, xen giữa và sau đó là nghỉ bù.'],['Thấy Trực Đội 3','Hôm sau Ca 2, rồi chuỗi Ca 2 → nghỉ → Ca 3 → nghỉ.'],['Lịch theo người','Mục Lịch, chọn Theo người để xem cả tuần của mình trên một dòng.'],['Có chuyến bay','Giờ PVB thay đổi theo lịch bay; luôn đọc thông báo nhắc 3 giờ trước.']].map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('');
+}
+</script>
+</body>
+</html>
