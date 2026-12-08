@@ -384,7 +384,7 @@ table.wg{border-collapse:separate;border-spacing:0;width:100%;min-width:900px;fo
 .fl-card{padding:6px 14px 12px}
 .fl-row{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-2)}
 .fl-row:last-of-type{border-bottom:0}
-.fl-d{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);font-weight:600;min-width:86px}.fl-d b{font-size:14px;color:var(--pvb)}
+.fl-d{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);font-weight:600;min-width:86px}.fl-d b{font-size:14px;color:var(--pvb)}.fl-d small{font-size:10.5px;font-weight:500}
 .fl-i{flex:1;min-width:0;display:flex;flex-direction:column}.fl-i small{color:var(--muted);font-size:12.5px}
 .fl-row.cx .fl-i b{text-decoration:line-through;color:var(--muted)}
 
@@ -1608,7 +1608,7 @@ var LCT_ENGINE = (function () {
 var LCT_CORE = (function () {
   'use strict';
   var E = typeof LCT_ENGINE !== 'undefined' ? LCT_ENGINE : null;   // gán lại khi chạy (thứ tự nạp file không quan trọng)
-  var VERSION = '1.10.2';
+  var VERSION = '1.10.4';
 
   var TABLES = {
     DanhSach: ['MaCB', 'CapBac', 'TB', 'TM', 'SC', 'KTC', 'SHS', 'NN', 'HTR', 'SD', 'HC', 'LyDoHC', 'NangDinhXN', 'NgayNghiCoDinh', 'NangDinh', 'NangDinhDen', 'QuyenLich', 'GhiChu', 'CapNhatLuc', 'NamCongTac', 'PhepNamRieng', 'NghiBuDauKy', 'PhepDaDungDauKy'],
@@ -1671,6 +1671,8 @@ var LCT_CORE = (function () {
     ['TEN_DON_VI', 'ĐỘI AN NINH HÀNG KHÔNG', 'Dòng 2 tiêu đề file xuất'],
     ['DIA_DANH', 'Cà Mau', 'Địa danh ghi trên file xuất'],
     ['CHUC_VU_KY', 'ĐỘI TRƯỞNG', 'Chức vụ người ký lịch'], ['NGUOI_KY', '', 'Họ tên người ký lịch'],
+    ['KY_HIEU_LICH', 'LCT-ĐANHK', 'Ký hiệu văn bản trên lịch in (dòng Số: …/ký hiệu); để trống = không in dòng Số'],
+    ['NOI_NHAN', 'BCH Phòng (để b/c);BCH Đội;Các Tổ công tác;Lưu: VT, Đội.', 'Nơi nhận in cuối lịch, ngăn cách bằng dấu chấm phẩy'],
     ['URL_TRANG_KHOI_DONG', '', 'Link trang khởi động trên GitHub (có biểu tượng, thông báo đẩy)'],
     ['URL_KQCT', '', 'Link ứng dụng Theo dõi KQCT (hiện nút chuyển nhanh)'],
     ['THU_MUC_DRIVE', 'LCT-ANHK – Dữ liệu', 'Tên thư mục Google Drive chứa bản sao lưu và file PDF đã xuất'],
@@ -1866,14 +1868,23 @@ var LCT_CORE = (function () {
   var FL_FIELDS = ['no', 'hang', 'chang', 'eta', 'etd', 'tg', 'tt', 'note','aircraft','originDep','destArr','startMinute','endMinute','timingState','planEta','planEtd'];
   var FL_STATUS = ['Dự kiến','Đúng giờ', 'Chậm', 'Đổi giờ', 'Hủy'];
   function winObj(x) { var o = { from: x.from, to: x.to }; FL_FIELDS.forEach(function (k) { o[k] = str(x[k]); }); return o; }
-  /** Mô tả ngắn chuyến bay của 01 khung: "Vietnam Airlines VN1475 SGN–CAH · đáp 09:10 · cất cánh 09:50 · Chậm" */
+  /** 1.10.4 – Ghi chuyến bay dễ hiểu: "Vietnam Airlines VN1475 (A321): Đến SGN 07:00 → Cà Mau 09:15; Đi Cà Mau 09:45 → SGN 12:00 (dự kiến)" */
+  function apName(x) { return x === 'CAH' ? 'Cà Mau' : x; }
+  function flHead(w) { return [w.hang, w.no].filter(Boolean).join(' ') + (acName(w.aircraft) ? ' (' + acName(w.aircraft) + ')' : ''); }
+  function acName(a) { return String(a || '').replace(/\s*\(\s*dự kiến\s*\)\s*/gi, ' ').trim(); }
+  function flLegs(w) {
+    var ch = str(w.chang).split(/\s*[–—-]\s*/).filter(Boolean), o = ch[0] || '', d = ch[ch.length - 1] || '', a = [];
+    if (d === 'CAH' && o && o !== 'CAH') d = o;   // chặng ghi một chiều SGN – CAH: chuyến về đi lại đầu kia
+    if (w.eta) a.push('Đến ' + (o && o !== 'CAH' ? apName(o) + (w.originDep ? ' ' + w.originDep : '') + ' → ' : '') + 'Cà Mau ' + w.eta);
+    if (w.etd) a.push('Đi Cà Mau ' + w.etd + (d && d !== 'CAH' ? ' → ' + apName(d) + (w.destArr ? ' ' + w.destArr : '') : ''));
+    return a;
+  }
   function flightTxt(w) {
-    var a = [[w.hang, w.no, w.chang].filter(Boolean).join(' ')];
-    if(w.aircraft)a.push(w.aircraft);if(w.originDep)a.push('khởi hành đầu ngoài '+w.originDep);if(w.destArr)a.push('đến đầu ngoài '+w.destArr);
-    if (w.eta) a.push('đáp ' + w.eta); if (w.etd) a.push('cất cánh ' + w.etd); if (w.tg) a.push('bay ' + w.tg);
-    if (w.tt && w.tt !== 'Đúng giờ') a.push(w.tt.toUpperCase());
-    if(w.timingState==='HOLD')a.push('Khung đã chốt; điều hành thực tế theo chỉ huy');
-    return a.filter(Boolean).join(' · ');
+    var h = flHead(w), l = flLegs(w).join('; ');
+    var t = (h ? h + (l ? ': ' : '') : '') + l;
+    if (w.tt && w.tt !== 'Đúng giờ') t += ' (' + w.tt.toLowerCase() + ')';
+    if (w.timingState === 'HOLD') t += '. Khung đã chốt; điều hành thực tế theo chỉ huy';
+    return t;
   }
   /** Giờ tham chiếu của khung PVB = giờ đáp/cất cánh sớm nhất; không có thì đầu khung */
   function flightRef(w) { return E.flightRef(w); }
@@ -3054,7 +3065,7 @@ var LCT_CORE = (function () {
       var w = c.weekRow(E.monday(d)); if (!w || w.TrangThai !== 'DA_DUYET') return;
       var a0 = JSON.stringify(before[d].wins), a1 = JSON.stringify(after[d].wins); if (a0 === a1) return;
       var keys = {}; c.asgRange(d, d).forEach(function (a) { if (E.isPvb(a.ca) || E.isHt(a.ca) || a.ca === 'CA1' || a.ca === 'CA2' || a.ca === 'CA3') keys[a.key] = 1; });
-      var body = after[d].wins.length ? after[d].wins.map(function (x) { return x.from + '–' + x.to + (flightTxt(x) ? ': ' + flightTxt(x) : ''); }).join(' | ') : 'Không có chuyến bay';
+      var body = after[d].wins.length ? after[d].wins.map(function (x) { return (flightTxt(x) || 'Khung phục vụ bay') + ' – phục vụ bay ' + x.from + '–' + x.to; }).join(' | ') : 'Không có chuyến bay';
       c.decisionKeys().forEach(function(k){keys[k]=1;});
       c.notify(Object.keys(keys), 'BAY', 'Cập nhật chuyến bay ' + dowName(d) + ' ' + dm(d), body, 'flights');
     });
@@ -3718,25 +3729,53 @@ var LCT_CORE = (function () {
   /* =====================================================================
    *  XUẤT FILE (HTML -> PDF)
    * ===================================================================*/
-  function docHead(c, title, sub, landscape) {
-    var cfg = c.cfg();
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
-      '@page{size:A4 ' + (landscape ? 'landscape' : 'portrait') + ';margin:10mm 9mm}' +
-      'body{font-family:"Times New Roman",serif;font-size:10.5pt;color:#000;margin:0}' +
-      '.hd{display:flex;justify-content:space-between;text-align:center;margin-bottom:8px}.hd div{width:48%}.hd b{display:block}' +
-      'h1{text-align:center;font-size:14pt;margin:10px 0 2px}h2{text-align:center;font-size:11pt;font-weight:normal;font-style:italic;margin:0 0 10px}' +
-      'table{width:100%;border-collapse:collapse;page-break-inside:auto}thead{display:table-header-group}tr{page-break-inside:avoid}th,td{border:1px solid #000;padding:2px 4px;vertical-align:top;font-size:9pt}' +
-      'thead{display:table-header-group}th{background:#eee}.c{text-align:center}.g td{background:#f4f4f4;font-weight:bold}.sign{display:flex;justify-content:flex-end;margin-top:14px}.sign div{width:40%;text-align:center}' +
-      '.sm{font-size:8.5pt;color:#333}' +
-      '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'+'.k1{--t:#FFF3D1;--b:#C98A12}.k2{--t:#E1ECFA;--b:#2D68B0}.k3{--t:#EAE5F8;--b:#5A4FB0}.kc{--t:#F7EADB;--b:#9A5B1E}'+'.kp{--t:#DDF0E4;--b:#1F7A4A}.kh{--t:#D9EFEE;--b:#167873}.kd{--t:#ECEFDF;--b:#5A6B3F}.kl{--t:#FBE6E0;--b:#B0452E}.ko{--t:#EFEEE9;--b:#7D8075}'+'th.k1,th.k2,th.k3,th.kc,th.kp,th.kh,th.kd,th.kl,th.ko{background:var(--t);border-bottom:3px solid var(--b)}'+'td.k1,td.k2,td.k3,td.kc,td.kp,td.kh,td.kd,td.kl,td.ko{background:var(--t)}'+'tr.g td{background:#f4f4f4}tr.g.k1 td,tr.g.k2 td,tr.g.k3 td,tr.g.kc td,tr.g.kp td,tr.g.kh td,tr.g.kd td,tr.g.kl td,tr.g.ko td{background:var(--t);border-left:5px solid var(--b);color:#111}'+'tr.r td:first-child{border-left:5px solid var(--b)}'+
-      '</style></head><body>' +
-      '<div class="hd"><div>' + esc(cfg.DON_VI_CAP_TREN) + '<b><u>' + esc(cfg.TEN_DON_VI) + '</u></b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b><u>Độc lập - Tự do - Hạnh phúc</u></b></div></div>' +
-      '<p style="text-align:center;font-weight:bold;color:#9A5B1E">'+(c.phase().mode==='THU_NGHIEM'?'THỬ NGHIỆM – KHÔNG DÙNG ĐIỀU HÀNH':c.phase().mode==='CHUAN_BI'?'CHUẨN BỊ VẬN HÀNH THẬT':'')+'</p><h1>' + esc(title) + '</h1><h2>' + esc(sub) + '</h2>';
+  /** 1.10.4 – Thể thức văn bản theo Nghị định 30/2020/NĐ-CP: Times New Roman, quốc hiệu – tiêu ngữ, tên cơ quan,
+   *  số – ký hiệu, địa danh – ngày tháng, tên loại + trích yếu, nơi nhận, chức vụ – họ tên người ký. Chỉ dùng bảng (không flex) để
+   *  bộ chuyển PDF của Google và bản xem thử đều hiển thị giống nhau. */
+  function docCss(landscape) {
+    return '@page{size:A4 ' + (landscape ? 'landscape' : 'portrait') + ';margin:20mm 15mm 18mm 30mm}' +
+      'body{font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.2;color:#000;margin:0}' +
+      'table{border-collapse:collapse}table.hd,table.sg,table.lay{width:100%}' +
+      'table.hd td{text-align:center;font-size:13pt}.cq{text-transform:uppercase}.dv{font-weight:bold;text-transform:uppercase}' +
+      '.qh{font-weight:bold;text-transform:uppercase;font-size:12.5pt}.tn{font-weight:bold;font-size:13.5pt}' +
+      '.ul{display:inline-block;border-bottom:1px solid #000;padding-bottom:1px}.rl{width:30%;margin:2pt auto 3pt auto;border-top:1px solid #000;height:1px;font-size:1px;line-height:1px}' +
+      '.so{margin-top:3pt}.dd{font-style:italic;margin-top:4pt}' +
+      'h1{text-align:center;font-size:14pt;font-weight:bold;margin:6pt 0 0}.ty{text-align:center;font-size:13pt;font-weight:bold;margin:2pt 0 0}' +
+      '.sub{text-align:center;font-size:13pt;font-style:italic;margin:1pt 0 3pt}.mk{text-align:center;margin:4pt 0 0}.mk span{border:1px solid #000;padding:1pt 6pt;font-weight:bold;font-size:11pt}' +
+      'table.t{width:100%;page-break-inside:auto}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+      'th,td{border:1px solid #000;padding:0.5pt 3pt;font-size:10pt;vertical-align:middle;line-height:1.08}' +
+      'th{background:#e3e3e3;font-weight:bold;text-align:center}tr.g td,.g td{background:#efefef;font-weight:bold}.c{text-align:center}' +
+      'table.hd td,table.sg td,td.lc{border:none;padding:0;vertical-align:top;background:none}' +
+      '.sm{font-size:9.5pt}.xs{font-size:9pt}.nt{font-size:10.5pt;text-align:justify;margin:4pt 0}' +
+      'table.sg{margin-top:6pt;page-break-inside:avoid}.nn{font-size:12pt;font-weight:bold;font-style:italic}.nl{font-size:11pt;margin:0;padding:0;list-style:none}' +
+      '.cv{font-weight:bold;text-transform:uppercase;font-size:13pt;text-align:center}.ky{height:20mm}.ten{font-weight:bold;font-size:13pt;text-align:center}' +
+      '.ex{font-size:8pt;color:#555;margin:2pt 0 0}' +
+      '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
   }
-  function docSign(c, extra) {
-    var cfg = c.cfg(), n = c.now();
-    return '<div class="sign"><div><i>' + esc(cfg.DIA_DANH) + ', ngày ' + n.date.slice(8, 10) + ' tháng ' + n.date.slice(5, 7) + ' năm ' + n.date.slice(0, 4) + '</i><br><b>' + esc(cfg.CHUC_VU_KY) + '</b><br><br><br><br><b>' + esc(cfg.NGUOI_KY) + '</b></div></div>' +
-      '<p class="sm">Trích xuất bởi ' + esc(c.me.name) + ' lúc ' + n.time.slice(0, 5) + ' ' + dmy(n.date) + (extra ? '. ' + esc(extra) : '') + '</p></body></html>';
+  function dateLine(c, d) {
+    var cfg = c.cfg(); if (!d) { var n = c.now().date; return esc(cfg.DIA_DANH) + ', ngày&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; tháng ' + n.slice(5, 7) + ' năm ' + n.slice(0, 4); }
+    return esc(cfg.DIA_DANH) + ', ngày ' + d.slice(8, 10) + ' tháng ' + d.slice(5, 7) + ' năm ' + d.slice(0, 4);
+  }
+  /** o: {doc: tên loại văn bản (VD 'LỊCH CÔNG TÁC'), date: ngày ban hành yyyy-mm-dd (trống = để ngày ký tay)} */
+  function docHead(c, title, sub, landscape, o) {
+    var cfg = c.cfg(); o = o || {};
+    var mode = c.phase().mode, mark = mode === 'THU_NGHIEM' ? 'THỬ NGHIỆM – KHÔNG DÙNG ĐIỀU HÀNH' : mode === 'CHUAN_BI' ? 'CHUẨN BỊ VẬN HÀNH THẬT' : '';
+    var kh = str(cfg.KY_HIEU_LICH);
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(o.doc || title) + '</title><style>' + docCss(landscape) + '</style></head><body>' +
+      '<table class="hd"><tr><td style="width:42%"><div class="cq">' + esc(cfg.DON_VI_CAP_TREN) + '</div><div class="dv">' + esc(cfg.TEN_DON_VI) + '</div><div class="rl">&nbsp;</div>' +
+      (o.doc && kh ? '<div class="so">Số:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/' + esc(kh) + '</div>' : '') + '</td>' +
+      '<td style="width:58%"><div class="qh">Cộng hòa xã hội chủ nghĩa Việt Nam</div><div class="tn"><span class="ul">Độc lập - Tự do - Hạnh phúc</span></div>' +
+      (o.doc ? '<div class="dd">' + dateLine(c, o.date) + '</div>' : '') + '</td></tr></table>' +
+      (mark ? '<p class="mk"><span>' + mark + '</span></p>' : '') +
+      (o.doc ? '<h1>' + esc(o.doc) + '</h1><p class="ty">' + esc(title) + '</p>' : '<h1>' + esc(title) + '</h1>') +
+      (sub ? '<p class="sub">' + esc(sub) + '</p>' : '');
+  }
+  function docSign(c, extra, o) {
+    var cfg = c.cfg(), n = c.now(); o = o || {};
+    var nn = str(cfg.NOI_NHAN).split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+    return '<table class="sg"><tr><td style="width:50%">' + (o.doc && nn.length ? '<div class="nn">Nơi nhận:</div><ul class="nl">' + nn.map(function (x) { return '<li>- ' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</td>' +
+      '<td style="width:50%">' + (o.doc ? '' : '<div class="dd" style="text-align:center">' + dateLine(c, n.date) + '</div>') + '<div class="cv">' + esc(cfg.CHUC_VU_KY) + '</div><div class="ky">&nbsp;</div><div class="ten">' + esc(cfg.NGUOI_KY) + '</div></td></tr></table>' +
+      '<p class="ex">Trích xuất từ ứng dụng LCT-ANHK bởi ' + esc(c.me.name) + ' lúc ' + n.time.slice(0, 5) + ' ' + dmy(n.date) + (extra ? '. ' + esc(extra) : '') + '</p></body></html>';
   }
   /** 1.8: PVB-1…16 theo số thứ tự; PVB-1, 2, 3, 5.1, 5.2, 6.1 lấy từ CaCT */
   function pvbOrderRows() {
@@ -3793,15 +3832,89 @@ var LCT_CORE = (function () {
     if (!wk.status) return { html: '' };
     return { html: dayTable(c, wk, d, true) };
   };
+  /** 1.10.4 – Mẫu in theo ngày, A4 ngang: trái = Ca công tác (Ca 1/2/3), trực tại Đội, hành chính, nghỉ; phải = Phục vụ bay PVB-1…16 */
+  var PRN = { CT1: 'Trực ban ANHK', CT2: 'Giám sát camera', CT3: 'KSAN ngoài nhà ga', CT41: 'Tuần tra khu bay (1)', CT42: 'Tuần tra khu bay (2)', CT5: 'KSAN Cổng số 1',
+    TD1: 'Trực ban kiêm nhiệm', TD2: 'Ứng trực tại Đội', TD3: 'Ứng trực, trực đêm 19h–06h',
+    P4: 'Sân đỗ ô tô', P53: 'Bốt gác 04', P54: 'Bốt gác 06 (nữ)', P55: 'Bốt gác 09', P62: 'Cổng số 01 (vị trí 2)', P7: 'Sân đỗ tàu bay', P8: 'Khu vực cách ly',
+    P9: 'Kiểm tra giấy tờ tại KTAN', P10: 'Hướng dẫn hành khách KTAN', P111: 'Cổng từ (nam)', P112: 'Cổng từ (nữ)', P12: 'Hướng dẫn sinh trắc học',
+    P13: 'Máy soi hành lý xách tay', P14: 'Kiểm tra trực quan HLXT', P15: 'Máy soi HL ký gửi, quá khổ', P16: 'Kiểm tra hàng hóa, HL ký gửi' };
+  function prn(p) { return esc(PRN[p.id] || p.name); }
+  function dayPrint(c, wk, d, one) {
+    var ab = c.abbr(), cfg = c.cfg(), m = {}, onDay = {};
+    wk.asg.forEach(function (a) { if (a.date !== d) return; onDay[a.key] = a; if (a.ca === 'OFF') return; var k = a.ca + '|' + a.pos; (m[k] = m[k] || []).push(a.key); });
+    function nm(keys) { return c.sortKeys(keys || []).map(function (k) { return esc(ab[k] || c.name(k)); }).join(', '); }
+    var hol = wk.holidays && wk.holidays[d];
+    if (c.phase().start && d < c.phase().start) return '<div class="day"><p class="dh"><b>' + dowName(d) + ', ngày ' + dmy(d) + '</b>: chưa đến mốc bắt đầu của chế độ hiện tại.</p></div>';
+    var pv = wk.pvb[d], fl = wk.flights[d] || [], two = pv && pv.PVB2.length;
+    var mAll = {}; wk.asg.forEach(function (a) { if (a.ca !== 'OFF') mAll[a.date + '|' + a.ca + '|' + a.pos] = a.key; });
+    var h = '<div class="day' + (one ? '' : ' big') + '">' + (one ? (hol ? '<p class="dh">Nghỉ lễ: ' + esc(hol) + '</p>' : '') : '<p class="dh"><b>' + dowName(d) + ', ngày ' + dmy(d) + '</b>' + (hol ? ' – Nghỉ lễ: ' + esc(hol) : '') + '</p>');
+    h += '<p class="fl"><b>Chuyến bay:</b> ' + (fl.length ? fl.map(function (w) { var t = flightTxt(w); return (t ? esc(t) : 'Khung phục vụ bay') + ' – <b>phục vụ bay ' + w.from + '–' + w.to + '</b>'; }).join('; ') + (two ? '. PVB chia 02 đợt, đợt 2 từ 14:00' : '') : 'không có.') + '</p>';
+    // --- Trái
+    var L = '<table class="t"><thead><tr><th style="width:46%">Vị trí, nhiệm vụ</th><th style="width:18%">Ca 1<br><span class="sm">' + esc(cfg.GIO_CA1) + '</span></th><th style="width:18%">Ca 2<br><span class="sm">' + esc(cfg.GIO_CA2) + '</span></th><th style="width:18%">Ca 3<br><span class="sm">' + esc(cfg.GIO_CA3) + '</span></th></tr></thead>';
+    L += '<tr class="g"><td colspan="4">I. CA CÔNG TÁC (06 vị trí/ca)</td></tr>';
+    E.CT_POS.forEach(function (p) { L += '<tr><td><b>' + p.short + '</b> <span class="sm">' + prn(p) + '</span></td><td class="c">' + nm(m['CA1|' + p.id]) + '</td><td class="c">' + nm(m['CA2|' + p.id]) + '</td><td class="c">' + nm(m['CA3|' + p.id]) + '</td></tr>'; });
+    L += '<tr class="g"><td colspan="4">II. TRỰC TẠI TRỤ SỞ ĐỘI</td></tr>';
+    E.TD_POS.forEach(function (p) { L += '<tr><td><b>' + p.short + '</b> <span class="sm">' + prn(p) + '</span></td><td colspan="3" class="c">' + nm(m['TD|' + p.id]) + '</td></tr>'; });
+    var we = !E.isWeekday(d), lvs = c.leavesApproved(d, d);
+    var hc = we ? [] : c.staff().filter(function (s) { return !onDay[s.key] && !lvs.some(function (l) { return l.key === s.key; }) && !(s.tt && ((s.ttFrom && d < s.ttFrom) || (s.ttTo && d > s.ttTo))); }).map(function (s) { return s.key; });
+    var off = wk.asg.filter(function (a) { return a.date === d && a.ca === 'OFF'; }).map(function (a) { return a.key; }).concat(wk.rest && wk.rest[d] ? wk.rest[d].nt.concat(wk.rest[d].nl) : []).filter(function (k, i, arr) { return arr.indexOf(k) === i; });
+    L += '<tr class="g"><td colspan="4">III. HÀNH CHÍNH, NGHỈ</td></tr>';
+    if (!we) L += '<tr><td><b>Hành chính</b> <span class="sm">dự bị thay thế</span></td><td colspan="3" class="xs">' + (nm(hc) || '–') + '</td></tr>';
+    L += '<tr><td><b>Nghỉ tuần' + (hol ? ', nghỉ lễ' : '') + '</b></td><td colspan="3" class="sm">' + (nm(off) || '–') + '</td></tr>';
+    if (lvs.length) L += '<tr><td><b>Vắng</b> <span class="sm">phép, đi học, công tác</span></td><td colspan="3" class="sm">' + lvs.map(function (l) { return esc(ab[l.key] || c.name(l.key)) + ' (' + esc(l.type) + ')'; }).join(', ') + '</td></tr>';
+    L += '</table>';
+    // --- Phải
+    var hasHt = wk.asg.some(function (a) { return a.date === d && (a.ca === 'HT' || a.ca === 'HT2'); });
+    var R = '<table class="t"><thead><tr><th style="width:' + (hasHt ? 56 : 62) + '%">Vị trí phục vụ bay</th><th>Cán bộ</th>' + (hasHt ? '<th style="width:18%">Hỗ trợ</th>' : '') + '</tr></thead>';
+    R += '<tr class="g"><td colspan="' + (hasHt ? 3 : 2) + '">IV. PHỤC VỤ BAY' + (fl.length ? ' – có mặt trước ' + esc(cfg.PVB_CO_MAT_TRUOC) + ' phút' : '') + '</td></tr>';
+    if (!fl.length || !pv) R += '<tr><td colspan="' + (hasHt ? 3 : 2) + '" class="c">Không có chuyến bay, không bố trí phục vụ bay.</td></tr>';
+    else pvbOrderRows().forEach(function (p) {
+      if (p.ct) {
+        var ctP = E.POS[p.ct], seen = {}, txt = pv.ct.filter(function (g) { var k = g.d + g.ca; if (seen[k]) return false; seen[k] = 1; return true; }).map(function (g) {
+          var k = mAll[g.d + '|' + g.ca + '|' + p.ct];
+          return g.ca.replace('CA', 'Ca ') + (g.d !== d ? (g.d < d ? ' đêm trước' : ' hôm sau') : '') + (g.support ? ' (hỗ trợ)' : g.early ? ' (vào sớm)' : g.over ? ' (ở lại)' : '') + ': ' + (k ? nm([k]) : '–');
+        }).join('; ');
+        R += '<tr><td><b>' + p.short + '</b> <span class="sm">do ' + ctP.short + ' đảm nhiệm</span></td><td' + (hasHt ? ' colspan="2"' : '') + ' class="sm">' + txt + '</td></tr>';
+        return;
+      }
+      var a = nm(m['PVB|' + p.id]), b2 = nm(m['PVB2|' + p.id]), ht = nm(m['HT|' + p.id]), ht2 = nm(m['HT2|' + p.id]);
+      R += '<tr><td><b>' + p.short + '</b> <span class="sm">' + prn(p) + '</span></td><td class="c">' + a + (two && b2 ? '<br><span class="sm">Đợt 2: ' + b2 + '</span>' : '') + '</td>' + (hasHt ? '<td class="c">' + ht + (ht2 ? '<br><span class="sm">Đợt 2: ' + ht2 + '</span>' : '') + '</td>' : '') + '</tr>';
+    });
+    R += '</table>';
+    h += '<table class="lay"><tr><td class="lc" style="width:49%">' + L + '</td><td class="lc" style="width:2%">&nbsp;</td><td class="lc" style="width:49%">' + R + '</td></tr></table></div>';
+    return h;
+  }
+  /** Trang 1 của lịch tuần: tổng hợp theo ngày (chuyến bay, Trực ban ANHK 3 ca, trực đêm tại Đội, quân số) – nơi ký ban hành */
+  function weekSummary(c, wk) {
+    var ab = c.abbr(), cfg = c.cfg(), days = E.weekDays(wk.ws), map = {};
+    wk.asg.forEach(function (a) { if (a.ca !== 'OFF') map[a.date + '|' + a.ca + '|' + a.pos] = a.key; });
+    function nm(k) { return k ? esc(ab[k] || c.name(k)) : '–'; }
+    var h = '<table class="t sum"><thead><tr><th style="width:12%">Ngày</th><th style="width:34%">Chuyến bay tại Cà Mau (hạ cánh – cất cánh)</th><th style="width:12%">Trực ban ANHK<br>Ca 1</th><th style="width:12%">Trực ban ANHK<br>Ca 2</th><th style="width:12%">Trực ban ANHK<br>Ca 3</th><th style="width:12%">Trực đêm tại Đội</th><th style="width:6%">Số nghỉ</th></tr></thead>';
+    days.forEach(function (d) {
+      var fl = wk.flights[d] || [], hol = wk.holidays && wk.holidays[d];
+      var off = wk.asg.filter(function (a) { return a.date === d && a.ca === 'OFF'; }).map(function (a) { return a.key; }).concat(wk.rest && wk.rest[d] ? wk.rest[d].nt.concat(wk.rest[d].nl) : []).filter(function (k, i, arr) { return arr.indexOf(k) === i; }).length;
+      h += '<tr><td><b>' + dowName(d) + '</b> ' + dm(d) + (hol ? '<br><span class="sm">' + esc(hol) + '</span>' : '') + '</td><td>' + (fl.length ? fl.map(function (w) { return (w.hang ? esc(w.hang) + ' ' : '') + (w.eta || w.etd ? [w.eta, w.etd].filter(Boolean).join('–') : 'PVB ' + w.from + '–' + w.to); }).join('; ') : 'Không có') + '</td>' +
+        ['CA1', 'CA2', 'CA3'].map(function (ca) { return '<td class="c">' + nm(map[d + '|' + ca + '|CT1']) + '</td>'; }).join('') + '<td class="c">' + nm(map[d + '|TD|TD3']) + '</td><td class="c">' + off + '</td></tr>';
+    });
+    return h + '</table>';
+  }
   function exportDays(c, ws, onlyDay) {
-    var wk = H.week(c, ws), days = onlyDay ? [onlyDay] : E.weekDays(ws);
-    var st = wk.status === 'DA_DUYET' ? 'LỊCH CHÍNH THỨC' : 'LỊCH DỰ KIẾN';
-    var h = docHead(c, st + ' – PHÂN CÔNG CA CÔNG TÁC, PHỤC VỤ BAY, TRỰC TẠI ĐỘI', (onlyDay ? dowName(onlyDay) + ' ' + dmy(onlyDay) : 'Tuần từ ' + dmy(ws) + ' đến ' + dmy(E.add(ws, 6))) + (wk.legacy?' – Lịch lưu trữ':''), false)
-      .replace('</style>', '.day{page-break-after:auto}.day+.day{page-break-before:always}h3{font-size:12pt;margin:4px 0 2px}td{font-size:7.9pt;padding:0 3px;line-height:1.18}.day p.sm{margin:2px 0}h2{margin:0 0 4px}.hd{margin-bottom:2px}h1{font-size:12.5pt;margin:4px 0 0}.day{margin-bottom:0}</style>');
-    h+='<p class="c"><b>Chỉ huy trực tuần: '+esc(wk.commander.name)+'</b></p>';days.forEach(function (d) { h += dayTable(c, wk, d); });
-    h += '<p class="sm">Tên viết tắt: họ và tên đệm viết chữ cái đầu (H.T.Anh); trùng thì thêm năm sinh, tiếp tục trùng thì thêm Tổ (.CĐ, .SC, .KS, .TM, .TT). Khung bay qua giờ đổi ca: bàn giao tại vị trí lúc 14:00, 22:00; riêng chuyến bay gần giờ đổi ca: Ca công tác nào có thời gian phục vụ dài hơn thì phục vụ trọn chuyến bay; nhóm CaCT có mặt trước giờ bay 30 phút, trước đó Ca công tác trước hỗ trợ (cùng lúc có 02 Trực ban ANHK).</p>';
-    if(wk.status==='DA_DUYET'){var v=c.db.all('LichDuyet').filter(function(r){return r.Tuan===wk.ws;}).length;h+='<p class="sm">BCH Đội duyệt: '+esc(wk.approvedBy)+' lúc '+esc(wk.approvedAt)+' · Phiên bản '+v+'</p>';}
-    return h + docSign(c);
+    var wk = H.week(c, ws), days = onlyDay ? [onlyDay] : E.weekDays(ws), ok = wk.status === 'DA_DUYET';
+    var ad = str(wk.approvedAt), mY = ad.match(/^(\d{4})-(\d{2})-(\d{2})/), mD = ad.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    var o = { doc: 'LỊCH CÔNG TÁC', date: ok ? (mY ? mY[0] : mD ? mD[3] + '-' + mD[2] + '-' + mD[1] : '') : '' };
+    var h = docHead(c, (ok ? '' : '(Dự kiến) ') + 'Phân công Ca công tác, phục vụ bay, trực tại Đội', (onlyDay ? dowName(onlyDay) + ', ngày ' + dmy(onlyDay) : 'Tuần từ ' + dmy(ws) + ' đến ' + dmy(E.add(ws, 6))) + (wk.legacy ? ' – Lịch lưu trữ' : ''), true, o)
+      .replace('</style>', '.big th,.big td{font-size:11pt;padding:1pt 3pt;line-height:1.1}.big .fl{font-size:11pt}.sum th,.sum td{font-size:11pt;padding:1.5pt 4pt}.big .sm{font-size:10pt}.big .xs{font-size:9.5pt}.pl{page-break-before:always;text-align:center;font-weight:bold;font-size:13pt;margin:0 0 2pt}.day+.day{page-break-before:always}.dh{font-size:12.5pt;margin:2pt 0 1pt}.fl{font-size:10pt;margin:0 0 3pt;text-align:justify}.cm{text-align:center;margin:0 0 3pt}</style>');
+    h += '<p class="cm">Chỉ huy trực tuần: <b>' + esc(wk.commander.name) + '</b></p>';
+    var note = '<p class="nt"><b>Ghi chú:</b> Tên viết tắt: họ và tên đệm viết chữ cái đầu (H.T.Anh); trùng thì thêm năm sinh, tiếp tục trùng thì thêm Tổ (.CĐ, .SC, .KS, .TM, .TT). Khung bay qua giờ đổi ca: bàn giao tại vị trí lúc 14:00, 22:00; chuyến bay gần giờ đổi ca: Ca công tác nào có thời gian phục vụ dài hơn thì phục vụ trọn chuyến bay, có mặt trước giờ bay 30 phút, trước đó Ca công tác trước hỗ trợ.' + (onlyDay ? '' : ' Chi tiết phân công từng ngày tại Phụ lục kèm theo.') + '</p>';
+    var ver = '';
+    if (ok) { var v = c.db.all('LichDuyet').filter(function (r) { return r.Tuan === wk.ws; }).length; ver = 'Duyệt: ' + wk.approvedBy + ' lúc ' + wk.approvedAt + ' · Phiên bản ' + v; }
+    if (onlyDay) { h += dayPrint(c, wk, onlyDay, true) + note; return h + docSign(c, ver, o); }
+    h += weekSummary(c, wk) + note;
+    var sg = docSign(c, ver, o), cut = sg.indexOf('</body>');
+    h += sg.slice(0, cut);
+    h += '<p class="pl">PHỤ LỤC: CHI TIẾT PHÂN CÔNG TỪNG NGÀY</p><p class="sub" style="margin-top:0">(Kèm theo Lịch công tác tuần từ ' + dmy(ws) + ' đến ' + dmy(E.add(ws, 6)) + ')</p>';
+    days.forEach(function (d) { h += dayPrint(c, wk, d, false); });
+    return h + '</body></html>';
   }
   /** Bảng tuần 1.6.3 (in ngang): cột trái = vị trí, nhiệm vụ; các ngày từ trái qua phải; ô CaCT chia 03 dòng Ca1, Ca2, Ca3 */
   function exportWeek(c, ws) {
@@ -3809,10 +3922,11 @@ var LCT_CORE = (function () {
     wk.asg.forEach(function (a) { if (a.ca !== 'OFF') map[a.date + '|' + a.ca + '|' + a.pos] = a.key; });
     function nm(k) { return k ? esc(ab[k] || c.name(k)) : ''; }
     function nms(keys) { return c.sortKeys(keys || []).map(nm).join(', '); }
-    var st = wk.status === 'DA_DUYET' ? 'LỊCH CHÍNH THỨC' : 'LỊCH DỰ KIẾN';
-    var h = docHead(c, st + ' – BẢNG PHÂN CÔNG TUẦN', 'Tuần từ ' + dowName(ws) + ' ' + dmy(ws) + ' đến ' + dowName(days[6]) + ' ' + dmy(days[6]) + (wk.legacy?' – Lịch lưu trữ':''), true)
-      .replace('</style>', 'td,th{font-size:7.6pt;padding:1px 3px}td.p{width:13%}td.p small{display:block;font-size:6.8pt;color:#444}.l{display:block;white-space:nowrap;overflow:hidden}.l i{font-style:normal;font-weight:bold;display:inline-block;width:9px}.l+.l{border-top:1px dotted #999}.hl{color:#9C2F1F}td.ls{font-size:6.9pt}</style>');
-    h+='<p class="c"><b>Chỉ huy trực tuần: '+esc(wk.commander.name)+'</b></p>';h += '<table><thead><tr><th style="width:13%">Vị trí, nhiệm vụ</th>' + days.map(function (d) { return '<th class="c' + (hol[d] ? ' kl' : '') + '">' + dowName(d) + ' ' + dm(d) + (hol[d] ? '<br><small>' + esc(hol[d]) + '</small>' : '') + '</th>'; }).join('') + '</tr></thead>';
+    var ok = wk.status === 'DA_DUYET', ad = str(wk.approvedAt), mY = ad.match(/^(\d{4})-(\d{2})-(\d{2})/), mD = ad.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    var o = { doc: 'LỊCH CÔNG TÁC', date: ok ? (mY ? mY[0] : mD ? mD[3] + '-' + mD[2] + '-' + mD[1] : '') : '' };
+    var h = docHead(c, (ok ? '' : '(Dự kiến) ') + 'Bảng phân công Ca công tác, phục vụ bay, trực tại Đội', 'Tuần từ ' + dowName(ws) + ' ' + dmy(ws) + ' đến ' + dowName(days[6]) + ' ' + dmy(days[6]) + (wk.legacy?' – Lịch lưu trữ':''), true, o)
+      .replace('</style>', 'td,th{font-size:10pt;padding:1pt 3pt}td.p{width:14%}td.p small{display:block;font-size:8.5pt}.l{display:block;white-space:nowrap;overflow:hidden}.l i{font-style:normal;font-weight:bold;display:inline-block;width:12px}.l+.l{border-top:1px dotted #777}td.ls{font-size:9pt}.cm{text-align:center;margin:0 0 4pt}</style>');
+    h+='<p class="cm">Chỉ huy trực tuần: <b>'+esc(wk.commander.name)+'</b></p>';h += '<table class="t"><thead><tr><th style="width:14%">Vị trí, nhiệm vụ</th>' + days.map(function (d) { return '<th class="c' + (hol[d] ? ' kl' : '') + '">' + dowName(d) + ' ' + dm(d) + (hol[d] ? '<br><small>' + esc(hol[d]) + '</small>' : '') + '</th>'; }).join('') + '</tr></thead>';
     h += '<tr class="g k2"><td colspan="8">CA CÔNG TÁC – Ca 1 (' + esc(hrs.GIO_CA1) + '), Ca 2 (' + esc(hrs.GIO_CA2) + '), Ca 3 (' + esc(hrs.GIO_CA3) + ')</td></tr>';
     E.CT_POS.forEach(function (p) {
       h += '<tr class="r kc"><td class="p"><b>' + p.short + '</b><small>' + esc(p.name) + '</small></td>' + days.map(function (d) {
@@ -3820,7 +3934,7 @@ var LCT_CORE = (function () {
       }).join('') + '</tr>';
     });
     h += '<tr class="g kp"><td colspan="8">PHỤC VỤ BAY – có mặt trước ' + esc(hrs.PVB_CO_MAT_TRUOC) + ' phút so với giờ chuyến bay</td></tr>';
-    h += '<tr class="r kp"><td class="p"><b>Khung giờ bay</b></td>' + days.map(function (d) { var f = wk.flights[d] || [], pv = wk.pvb[d]; return '<td class="c kp">' + (f.length ? f.map(function (r) { return r.from + '–' + r.to; }).join('<br>') + (pv && pv.PVB2.length ? '<br><small>Đợt 2 từ 14:00</small>' : '') : '–') + '</td>'; }).join('') + '</tr>';
+    h += '<tr class="r kp"><td class="p"><b>Chuyến bay</b><small>Hãng, hạ cánh – cất cánh tại Cà Mau; giờ phục vụ bay</small></td>' + days.map(function (d) { var f = wk.flights[d] || [], pv = wk.pvb[d]; return '<td class="c kp">' + (f.length ? f.map(function (r) { return (r.hang ? '<b>' + esc(r.hang) + '</b> ' : '') + [r.eta, r.etd].filter(Boolean).join('–') + '<br><small>PVB ' + r.from + '–' + r.to + '</small>'; }).join('<br>') + (pv && pv.PVB2.length ? '<br><small>Đợt 2 từ 14:00</small>' : '') : '–') + '</td>'; }).join('') + '</tr>';
     pvbOrderRows().forEach(function (p) {
       var ctP = p.ct ? E.POS[p.ct] : null;
       h += '<tr class="r kp"><td class="p"><b>' + p.short + '</b><small>' + (ctP ? 'Do ' + ctP.short + ' đảm nhiệm' : esc(p.name)) + '</small></td>' + days.map(function (d) {
@@ -3849,9 +3963,9 @@ var LCT_CORE = (function () {
     rr('Nghỉ tuần', 'Gồm T7, CN không có nhiệm vụ', function (r) { return r.nt; }, 'ko');
     rr('Nghỉ lễ', 'Ngày lễ không có nhiệm vụ', function (r) { return r.nl; }, 'kl');
     rr('Vắng', 'Nghỉ phép, đi học, công tác…', function (r) { return r.lv; }, 'kl');
-    h += '</table><p class="sm">Ô Ca công tác: dòng 1 = Ca 1, dòng 2 = Ca 2, dòng 3 = Ca 3. Ngày có chuyến bay, CaCT-1, 2, 3, 4.1, 4.2, 5 chuyển sang PVB-1, 2, 3, 5.1, 5.2, 6.1 trong khung giờ bay; khung qua giờ đổi ca bàn giao tại vị trí lúc 14:00, 22:00. Đ2 = đợt 2 từ 14:00. Chuyến bay gần giờ đổi ca: CaCT nào có thời gian phục vụ dài hơn thì phục vụ trọn chuyến bay, có mặt trước giờ bay 30 phút; dấu * = vào sớm / ở lại, h = ca trước hỗ trợ đến khi ca phục vụ có mặt. Tên viết tắt: H.T.Anh; trùng thì thêm năm sinh, tiếp tục trùng thì thêm Tổ.</p>';
+    h += '</table><p class="nt"><b>Ghi chú:</b> Ô Ca công tác: dòng 1 = Ca 1, dòng 2 = Ca 2, dòng 3 = Ca 3. Ngày có chuyến bay, CaCT-1, 2, 3, 4.1, 4.2, 5 chuyển sang PVB-1, 2, 3, 5.1, 5.2, 6.1 trong khung giờ bay; khung qua giờ đổi ca bàn giao tại vị trí lúc 14:00, 22:00. Đ2 = đợt 2 từ 14:00. Chuyến bay gần giờ đổi ca: CaCT nào có thời gian phục vụ dài hơn thì phục vụ trọn chuyến bay, có mặt trước giờ bay 30 phút; dấu * = vào sớm / ở lại, h = ca trước hỗ trợ đến khi ca phục vụ có mặt. Tên viết tắt: H.T.Anh; trùng thì thêm năm sinh, tiếp tục trùng thì thêm Tổ.</p>';
     if(wk.status==='DA_DUYET'){var v=c.db.all('LichDuyet').filter(function(r){return r.Tuan===wk.ws;}).length;h+='<p class="sm">BCH Đội duyệt: '+esc(wk.approvedBy)+' lúc '+esc(wk.approvedAt)+' · Phiên bản '+v+'</p>';}
-    return h + docSign(c);
+    return h + docSign(c, '', o);
   }
   function exportLive(c, date, time) {
     var L = liveData(c, date, time, false);
@@ -3918,7 +4032,7 @@ var LCT_CORE = (function () {
     else if (kind === 'stats') { html = exportStats(c,a,b,k); name = 'Thong_ke_' + a + '_' + b; }
     else { html = exportPerson(c, k, a, b); name = 'Lich_ca_nhan_' + noAcc(c.name(k)).replace(/\s+/g, '') + '_' + a; }
     c.env.log(c.me.name, 'Xuất file', name);
-    return { html: html, name: name, landscape: kind === 'weekgrid' || kind === 'stats' || kind === 'days' || kind === 'flights' };
+    return { html: html, name: name, landscape: kind === 'week' || kind === 'day' || kind === 'weekgrid' || kind === 'stats' || kind === 'days' || kind === 'flights' };
   };
 
   /* =====================================================================
@@ -4451,9 +4565,19 @@ function renderHome() {
     api('confirm', b.toConfirm.map(function (x) { return { date: x.date, ca: x.ca, pos: x.pos, key: x.key, status: 'HT' }; })).then(function (r) { toast((P().edit || P().approve ? 'Đã xác nhận ' : 'Đã báo hoàn thành ') + r.done + ' nhiệm vụ', 'ok'); refresh(false); }).catch(function (e) { cfm.disabled = false; toast(e.message, 'err'); });
   };
 }
+/** 1.10.4 – chuyến bay ghi dễ hiểu: Đến SGN 07:00 → Cà Mau 09:15 · Đi Cà Mau 09:45 → SGN 12:00 */
+function apName(x){return x==='CAH'?'Cà Mau':x;}
+function flLegs(w){
+  var ch=String(w.chang||'').split(/\s*[–—-]\s*/).filter(Boolean),o=ch[0]||'',d=ch[ch.length-1]||'',a=[];
+  if(d==='CAH'&&o&&o!=='CAH')d=o;
+  if(w.eta)a.push('Đến '+(o&&o!=='CAH'?esc(apName(o))+(w.originDep?' '+esc(w.originDep):'')+' → ':'')+'Cà Mau <b>'+esc(w.eta)+'</b>');
+  if(w.etd)a.push('Đi Cà Mau <b>'+esc(w.etd)+'</b>'+(d&&d!=='CAH'?' → '+esc(apName(d))+(w.destArr?' '+esc(w.destArr):''):''));
+  return a;
+}
 function flightLine(f) {
-  var bad = f.tt === 'Hủy', late = f.tt === 'Chậm' || f.tt === 'Đổi giờ';
-  return '<div class="fl-row' + (bad ? ' cx' : '') + '"><span class="fl-d">' + (f.date === S.boot.now.date ? 'Hôm nay' : 'Ngày mai') + '<b class="num">' + f.from + '–' + f.to + '</b></span><span class="fl-i"><b>' + esc([f.hang, f.no].filter(Boolean).join(' ') || 'Khung phục vụ bay') + (f.chang ? ' <small>' + esc(f.chang) + '</small>' : '') + '</b><small>' + [f.aircraft?esc(f.aircraft):'',f.originDep?'Giờ đi đầu ngoài '+esc(f.originDep):'',f.destArr?'Giờ đến đầu ngoài '+esc(f.destArr):'',f.eta ? 'Đáp ' + f.eta : '', f.etd ? 'Cất cánh ' + f.etd : '', f.tg ? 'Bay ' + esc(f.tg) : '', f.note ? esc(f.note) : ''].filter(Boolean).join(' · ') + '</small></span>' + (f.tt ? '<span class="pill ' + (bad ? 'bad' : late ? 'warn' : 'ok') + '">' + esc(f.tt) + '</span>' : '') + '</div>';
+  var bad = f.tt === 'Hủy', late = f.tt === 'Chậm' || f.tt === 'Đổi giờ', legs = flLegs(f);
+  var head = [f.hang, f.no].filter(Boolean).join(' ');
+  return '<div class="fl-row' + (bad ? ' cx' : '') + '"><span class="fl-d">' + (f.date === S.boot.now.date ? 'Hôm nay' : 'Ngày mai') + '<b class="num">' + (f.eta || f.etd || f.from) + '</b><small>' + (f.eta ? 'hạ cánh' : f.etd ? 'cất cánh' : 'có mặt') + '</small></span><span class="fl-i"><b>' + esc(head || 'Khung phục vụ bay') + (f.aircraft ? ' <small>' + esc(String(f.aircraft).replace(/\s*\(\s*dự kiến\s*\)\s*/gi, ' ').trim()) + '</small>' : '') + '</b><small>' + legs.join('<br>') + (legs.length ? '<br>' : '') + 'Phục vụ bay: có mặt <b>' + f.from + '</b>, xong ' + f.to + (f.note ? ' · ' + esc(f.note) : '') + '</small></span>' + (f.tt ? '<span class="pill ' + (bad ? 'bad' : late ? 'warn' : 'ok') + '">' + esc(f.tt) + '</span>' : '') + '</div>';
 }
 function dayDetail(d) {
   var it = (S.boot.mine || []).filter(function (x) { return x.date === d; })[0]; if (!it) return;
@@ -4969,7 +5093,7 @@ function renderFlights() {
     var w = monday(x);
     if (w !== lastW) { lastW = w; var st = d.weeks[w]; h += '</div><div class="sec" style="margin:14px 2px 6px;display:flex;gap:8px;align-items:center"><b>Tuần ' + dm(w) + ' – ' + dm(addDays(w, 6)) + '</b>' + (st === 'DA_DUYET' ? '<span class="pill ok">Chính thức</span>' : st ? '<span class="pill warn">Dự kiến</span>' : '<span class="pill mute">Chưa xếp</span>') + '</div><div class="plist">'; }
     var r=d.days[x],past=x<S.boot.now.date,editable=d.canEdit&&!past&&(d.weeks[w]!=='DA_DUYET'||d.canDecide);
-    var wins = r.wins.length ? r.wins.map(function (y) { var bad = y.tt === 'Hủy'; return '<span class="pill ' + (bad ? 'bad' : y.tt === 'Chậm' || y.tt === 'Đổi giờ' ? 'warn' : '') + '" style="' + (bad || y.tt === 'Chậm' || y.tt === 'Đổi giờ' ? '' : 'background:var(--pvb-bg);color:var(--pvb)') + '">' + y.from + '–' + y.to + (y.hang?' '+esc(y.hang):'')+(y.no ? ' ' + esc(y.no) : '')+(y.aircraft?' · '+esc(y.aircraft):'')+(y.originDep?' · đi '+esc(y.originDep):'')+(y.destArr?' · đến đầu ngoài '+esc(y.destArr):'') + (y.eta ? ' · đáp ' + y.eta : '') + (y.etd ? ' · cất ' + y.etd : '') + (y.tt && y.tt !== 'Đúng giờ' ? ' · ' + esc(y.tt) : '') + '</span>'; }).join(' ') : '<span class="pill mute">Không có chuyến bay</span>';
+    var wins = r.wins.length ? r.wins.map(function (y) { var bad = y.tt === 'Hủy'; return '<span class="pill ' + (bad ? 'bad' : y.tt === 'Chậm' || y.tt === 'Đổi giờ' ? 'warn' : '') + '" style="' + (bad || y.tt === 'Chậm' || y.tt === 'Đổi giờ' ? '' : 'background:var(--pvb-bg);color:var(--pvb)') + '">' + (y.hang?esc(y.hang):'')+(y.no ? ' ' + esc(y.no) : '')+(y.eta||y.etd?' · '+(y.eta?'hạ cánh '+y.eta:'')+(y.eta&&y.etd?', ':'')+(y.etd?'cất cánh '+y.etd:''):'')+' · PVB ' + y.from + '–' + y.to + (y.tt && y.tt !== 'Đúng giờ' ? ' · ' + esc(y.tt) : '') + '</span>'; }).join(' ') : '<span class="pill mute">Không có chuyến bay</span>';
     h += '<' + (editable ? 'button' : 'div') + ' class="prow' + (F.sel[x] ? ' on' : '') + '" data-fd="' + x + '"' + (past ? ' style="opacity:.55"' : '') + '>' +
       (F.multi&&editable ? '<input type="checkbox" ' + (F.sel[x] ? 'checked' : '') + ' tabindex="-1" style="accent-color:var(--olive-700);width:18px;height:18px">' : '') +
       '<span class="av" style="background:' + (r.wins.length ? 'var(--pvb)' : 'var(--off)') + ';border-radius:10px;width:44px">' + DOW2[dow(x)] + '</span><span class="nm"><b class="num">' + dmy(x) + ' <small style="display:inline;font-weight:500">' + (r.src === 'rieng' ? '· ghi riêng' : '· theo mẫu') + '</small></b><small style="white-space:normal;line-height:1.9">' + wins + (r.note ? ' ' + esc(r.note) : '') + '</small></span></' + (editable ? 'button' : 'div') + '>';
@@ -5435,6 +5559,7 @@ function openBell() {
 
 /* ---------- Xuất PDF ---------- */
 function exportFile(kind,a,bb,k){
+  if(isZalo())return zaloFileSheet(kind==='day'?'Lịch ngày (PDF)':'Lịch công tác (PDF)');   // 1.10.3: báo ngay, không chờ tạo file
   if(pendingExport)return toast('Đang tạo file, vui lòng chờ.');pendingExport=true;busy(true);toast('Đang tạo file…');
   var exportToken=token();raw('apiExport',[exportToken,kind,a,bb,k]).then(function(r){if(token()!==exportToken)throw new Error('Phiên đã thay đổi. Vui lòng xuất lại.');
     var blob,name=r.name||'Lich_cong_tac.pdf';
@@ -5444,7 +5569,18 @@ function exportFile(kind,a,bb,k){
     showFile(blob,name,!!r.data);
   }).catch(function(e){toast(e.message,'err');}).finally(function(){pendingExport=false;busy(false);});
 }
+function isZalo(){return /Zalo/i.test(navigator.userAgent||'');}
+function inHost(){try{return !DEMO&&!!(hostOrigin()&&window.top!==window&&window.APP_CHANNEL);}catch(e){return false;}}
+/** 1.10.3 – Zalo (trình duyệt trong ứng dụng) chặn tải file: hướng dẫn mở bằng trình duyệt thật rồi xuất lại */
+function zaloFileSheet(name){
+  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent||''),br=ios?'Safari':'Chrome';
+  var b=sheet('Zalo không cho tải file','<div class="card"><b>'+esc(name)+'</b><p class="small">Trình duyệt bên trong Zalo chặn việc tải và lưu file. Đồng chí mở ứng dụng bằng '+br+' rồi xuất lại file.</p>'+
+    (inHost()?'<div class="row"><button class="btn btn-dark" id="zOpen">Mở bằng '+br+'</button></div>':'')+
+    '<p class="small muted">'+(inHost()?'Nếu nút trên không chạy: b':'B')+'ấm ⋯ ở góc trên Zalo → chọn <b>Mở bằng trình duyệt</b>. Sang '+br+', đăng nhập (nếu được hỏi), vào lại mục vừa xuất và bấm Xuất PDF.</p></div>');
+  var z=$('#zOpen',b);if(z)z.onclick=function(){postTop({type:'lct-escape'});};
+}
 function showFile(blob,name,isPdf){
+    if(isZalo())return zaloFileSheet(name);
     var r={data:isPdf};
     var url=URL.createObjectURL(blob),b=sheet('File đã sẵn sàng','<div class="card"><b>'+esc(name)+'</b><p class="small muted">Bấm mở để xem hoặc dùng tính năng chia sẻ/lưu của trình duyệt.</p><div class="row"><a class="btn btn-dark" target="_blank" rel="noopener" href="'+url+'">Mở '+(r.data?'PDF':'bản in')+'</a><a class="btn btn-ghost" download="'+esc(name)+'" href="'+url+'">Tải về</a></div></div>');setTimeout(function(){URL.revokeObjectURL(url);},600000);
 }
@@ -5454,13 +5590,13 @@ function demoPdf(html){
   var land=/size:A4 landscape/.test(html),css=(html.match(/<style>([\s\S]*?)<\/style>/)||[])[1]||'',body=(html.match(/<body>([\s\S]*)<\/body>/)||[])[1]||html;
   css=css.replace(/@page\{[^}]*\}/g,'').replace(/(^|\})\s*([^{}@]+)\{/g,function(m0,b,sel){return b+sel.split(',').map(function(x){x=x.trim();return x==='body'?'.pdfx':x==='*'?'.pdfx *':'.pdfx '+x;}).join(',')+'{';});
   var box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;background:#fff;z-index:-1';
-  box.innerHTML='<style>'+css+'.pdfx{background:#fff;color:#000;width:'+(land?1068:740)+'px}.pdfx .day{break-before:auto!important;page-break-before:auto!important}</style><div class="pdfx">'+body.replace(/<script[\s\S]*?<\/script>/g,'')+'</div>';
+  box.innerHTML='<style>'+css+'.pdfx{background:#fff;color:#000;width:'+(land?952:623)+'px}.pdfx .day,.pdfx .pl{break-before:auto!important;page-break-before:auto!important}</style><div class="pdfx">'+body.replace(/<script[\s\S]*?<\/script>/g,'')+'</div>';
   document.body.appendChild(box);
   // mỗi ngày dựng riêng 01 trang (tránh ảnh quá lớn trên iPhone), phần đầu/cuối văn bản đi cùng ngày đầu/cuối
   var el=box.querySelector('.pdfx'),groups=[[]];
-  Array.prototype.slice.call(el.childNodes).forEach(function(n){if(n.nodeType===1&&n.classList.contains('day')&&groups[groups.length-1].some(function(x){return x.nodeType===1&&x.classList.contains('day');}))groups.push([]);groups[groups.length-1].push(n);});
+  Array.prototype.slice.call(el.childNodes).forEach(function(n){if(n.nodeType===1&&((n.classList.contains('day')&&groups[groups.length-1].some(function(x){return x.nodeType===1&&(x.classList.contains('day')||x.classList.contains('pl'));})===false&&groups[groups.length-1].some(function(x){return x.nodeType===1&&x.classList.contains('day');}))||(n.classList.contains('day')&&groups[groups.length-1].some(function(x){return x.nodeType===1&&x.classList.contains('day');}))||n.classList.contains('pl')))groups.push([]);groups[groups.length-1].push(n);});
   var parts=groups.map(function(g){var d=document.createElement('div');d.className='pdfx';g.forEach(function(n){d.appendChild(n);});box.appendChild(d);return d;});el.remove();
-  var opt={margin:[7,7,7,7],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff',logging:false},jsPDF:{unit:'mm',format:'a4',orientation:land?'landscape':'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.sign']}};
+  var opt={margin:[20,30,18,15],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff',logging:false},jsPDF:{unit:'mm',format:'a4',orientation:land?'landscape':'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.sign']}};
   var wk=window.html2pdf().set(opt).from(parts[0]).toPdf();
   parts.slice(1).forEach(function(pt){wk=wk.get('pdf').then(function(pdf){pdf.addPage();}).from(pt).toContainer().toCanvas().toPdf();});
   return wk.outputPdf('blob').then(function(b){box.remove();return b;},function(e){box.remove();throw e;});
@@ -5731,6 +5867,7 @@ function daysCsv(d) {
   head = head.concat(pk.map(function (k) { var a = k.split('|'); return (CA[a[0]] || a[0]) + ' ' + posLabel(a[1]); }));
   var lines = [head].concat(d.rows.map(function (r) { return [r.name, GROUP_TAG[r.group] || r.group, r.dCang, r.dDoi, r.dHC,r.dPending,r.dMissed,r.dDraft,r.dUnknown,r.dOff].concat(types.map(function (t) { return r.leave[t] || 0; }), [r.ca1, r.ca2, r.ca3, r.pvb, r.ht, r.td, r.total], pk.map(function (k) { return (r.pos || {})[k] || 0; })); }));
   var csv = '﻿' + lines.map(function (l) { return l.map(function (v) { v=String(v==null?'':v);if(/^[=+@-]/.test(v)&&!/^[-+]?[0-9]+(?:\.[0-9]+)?$/.test(v))v="'"+v;return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
+  if (isZalo()) return zaloFileSheet('Ngay_cong_' + d.from + '_' + d.to + '.csv');
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Ngay_cong_' + d.from + '_' + d.to + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   toast('Đã tải file CSV (mở bằng Excel)', 'ok');
 }
@@ -5893,6 +6030,7 @@ function fdCsv(d) {
   var lines = [head].concat(d.rows.map(function (r) { return [dmy(r.date), r.no, r.hang, r.chang, r.dir, r.at].concat(d.fields.map(function (k) { return r[k]; }), [r.note, r.by, r.byAt]); }));
   lines.push(['Tổng cộng', d.totals.flights + ' chuyến', '', '', '', ''].concat(d.fields.map(function (k) { return d.totals[k]; })));
   var csv = '﻿' + lines.map(function (l) { return l.map(function (v) { v = String(v == null ? '' : v); if(/^[=+@-]/.test(v)&&!/^[-+]?[0-9]+(?:\.[0-9]+)?$/.test(v))v="'"+v;return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
+  if (isZalo()) return zaloFileSheet('So_lieu_chuyen_bay_' + d.from + '_' + d.to + '.csv');
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'So_lieu_chuyen_bay_' + d.from + '_' + d.to + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   toast('Đã tải file CSV (mở bằng Excel)', 'ok');
 }
